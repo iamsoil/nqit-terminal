@@ -1,3 +1,5 @@
+"use client";
+
 import React from 'react';
 import { useLayoutStore, LayoutMode } from '../lib/layoutStore';
 import { 

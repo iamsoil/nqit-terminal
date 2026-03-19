@@ -174,7 +174,7 @@ export function NewsSentimentPanel() {
               {/* Sentiment Bar Indicator */}
               <div className="w-16 h-1 bg-gradient-to-r from-[#ff3366] via-zinc-700 to-[#00ff88] rounded-full relative ml-2">
                 <div 
-                  className="absolute top-[-3px] w-1.5 h-2.5 bg-white rounded-sm shadow-sm"
+                  className="absolute top-[-3px] w-1.5 h-2.5 bg-zinc-300 rounded-sm shadow-sm"
                   style={{ left: `${((item.sentiment + 1) / 2) * 100}%`, transform: 'translateX(-50%)' }}
                 />
               </div>

@@ -36,7 +36,7 @@ const PANEL_METADATA = [
 ];
 
 export function DashboardGrid() {
-  const { panelOrder, setPanelOrder } = useLayoutStore();
+  const { panelOrder, setPanelOrder, layoutMode } = useLayoutStore();
   const [isClient, setIsClient] = useState(false);
   const [focusedPanel, setFocusedPanel] = useState<string | null>(null);
 
@@ -81,7 +81,11 @@ export function DashboardGrid() {
           <div
             className={cn(
               "grid gap-2 h-full min-h-[calc(100vh-64px)] transition-all duration-500 ease-in-out",
-              "grid-cols-1 md:grid-cols-2 lg:grid-cols-3 grid-rows-auto"
+              layoutMode === 'wide'
+                ? "grid-cols-1 grid-rows-3"
+                : layoutMode === 'compact'
+                ? "grid-cols-3 grid-rows-2"
+                : "grid-cols-2 grid-rows-3"
             )}
           >
             {panelOrder.map((id) => {

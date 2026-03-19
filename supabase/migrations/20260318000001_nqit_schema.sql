@@ -14,14 +14,28 @@ CREATE TABLE prices (
 -- News Table
 CREATE TABLE news (
     id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    title TEXT NOT NULL,
+    url TEXT UNIQUE,
+    source TEXT NOT NULL,
+    category TEXT,
+    sector TEXT,
+    summary TEXT,
+    sentiment TEXT,
+    impact_score INTEGER CHECK (impact_score >= 1 AND impact_score <= 5),
+    published_at TIMESTAMPTZ,
+    scraped_at TIMESTAMPTZ DEFAULT NOW(),
+    -- Legacy fields for backward compatibility
     headline TEXT,
-    source TEXT,
-    url TEXT,
     timestamp TIMESTAMPTZ,
-    sentiment NUMERIC(4,3),
     companies TEXT[],
-    impact_score NUMERIC(4,3)
+    CONSTRAINT unique_title_source UNIQUE (title, source)
 );
+
+CREATE INDEX idx_news_url ON news(url);
+CREATE INDEX idx_news_source ON news(source);
+CREATE INDEX idx_news_sector ON news(sector);
+CREATE INDEX idx_news_scraped_at ON news(scraped_at);
+CREATE INDEX idx_news_sentiment ON news(sentiment);
 
 -- Forecasts Table
 CREATE TABLE forecasts (
