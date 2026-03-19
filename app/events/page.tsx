@@ -74,9 +74,7 @@ export default function EventsPage() {
 
         const { data, error } = await supabase
           .from('news')
-          .select(
-            'id, title, url, source, category, sector, summary, sentiment, impact_score, scraped_at'
-          )
+          .select('*')
           .order('scraped_at', { ascending: false })
           .limit(100);
 

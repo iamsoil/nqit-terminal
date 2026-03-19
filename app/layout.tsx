@@ -3,6 +3,7 @@ import { IBM_Plex_Sans, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 import { FloatingWaitlistButton } from "@/components/common/FloatingWaitlistButton";
+import { WorkspaceProvider } from "@/contexts/WorkspaceContext";
 
 const ibmPlexSans = IBM_Plex_Sans({
   subsets: ["latin"],
@@ -29,8 +30,10 @@ export default function RootLayout({
   return (
     <html lang="en" className={cn("dark", ibmPlexSans.variable, ibmPlexMono.variable)}>
       <body className="bg-[#0a0a0f] text-white antialiased font-sans">
-        {children}
-        <FloatingWaitlistButton />
+        <WorkspaceProvider>
+          {children}
+          <FloatingWaitlistButton />
+        </WorkspaceProvider>
       </body>
     </html>
   );

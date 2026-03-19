@@ -1,8 +1,10 @@
+/// <reference lib="deno.ns" />
+/// <reference lib="deno.unstable" />
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 import { createSupabaseClient } from "../_shared/supabase.ts";
 import { corsHeaders } from "../_shared/cors.ts";
 
-serve(async (req) => {
+serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
   }
@@ -20,8 +22,8 @@ serve(async (req) => {
 
     if (symbolsError) throw symbolsError;
     
-    const forecasts = [];
-    const symbols_list = symbols?.map((s: any) => s.symbol) ?? [];
+    const forecasts: Array<{ symbol: string; timestamp: string; forecast: number; upper_bound: number; lower_bound: number }> = [];
+    const symbols_list: string[] = (symbols?.map((s: Record<string, unknown>) => s.symbol as string) ?? []);
 
     for (const symbol of symbols_list) {
       try {
@@ -35,7 +37,7 @@ serve(async (req) => {
         if (candlesError || !candles || candles.length < 30) continue;
 
         // Simple linear regression for 5-day forecast
-        const closes = candles.map((c: any) => parseFloat(c.close));
+        const closes = candles.map((c: Record<string, unknown>) => parseFloat(c.close as string));
         const n = closes.length;
         const x = Array.from({ length: n }, (_, i) => i);
         
@@ -59,8 +61,9 @@ serve(async (req) => {
           upper_bound: Number(upperBound.toFixed(2)),
           lower_bound: Number(lowerBound.toFixed(2))
         });
-      } catch (e) {
-        console.error(`Error forecasting ${symbol}:`, e.message);
+      } catch (e: unknown) {
+        const errorMsg = e instanceof Error ? e.message : String(e);
+        console.error(`Error forecasting ${symbol}:`, errorMsg);
       }
     }
 
@@ -85,9 +88,10 @@ serve(async (req) => {
       status: 200,
     });
 
-  } catch (error: any) {
-    console.error("Error in forecast-engine:", error);
-    return new Response(JSON.stringify({ error: error.message }), {
+  } catch (error: unknown) {
+    const errorMsg = error instanceof Error ? error.message : String(error);
+    console.error("Error in forecast-engine:", errorMsg);
+    return new Response(JSON.stringify({ error: errorMsg }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       status: 500,
     });

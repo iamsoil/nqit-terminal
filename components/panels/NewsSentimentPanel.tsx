@@ -5,16 +5,61 @@ import { supabase } from "@/lib/supabase";
 
 interface NewsItem {
   id: string;
-  headline: string;
-  source: string;
+  title: string;
   url: string;
-  timestamp: string;
-  sentiment: number;
-  companies: string[];
-  impact_score: number;
+  source: string;
+  category?: string;
+  sector?: string;
+  summary?: string;
+  sentiment?: string;
+  impact_score?: number;
+  published_at?: string;
+  scraped_at: string;
 }
 
+interface SentimentScore {
+  score: number; // -1 to +1
+  confidence: number; // 0 to 1
+  label: string; // "positive", "negative", "neutral"
+}
 
+// Convert sentiment text to numeric score
+function scoreSentiment(sentiment: string | null | undefined): SentimentScore {
+  if (!sentiment) {
+    return { score: 0, confidence: 0.5, label: "neutral" };
+  }
+
+  const normalized = sentiment.toLowerCase().trim();
+  
+  if (normalized === "positive") {
+    return { score: 0.7, confidence: 0.9, label: "positive" };
+  } else if (normalized === "negative") {
+    return { score: -0.7, confidence: 0.9, label: "negative" };
+  } else {
+    return { score: 0, confidence: 0.7, label: "neutral" };
+  }
+}
+
+// Format relative time
+function getRelativeTime(dateString: string): string {
+  try {
+    const date = new Date(dateString);
+    const now = new Date();
+    const diffMs = now.getTime() - date.getTime();
+    const diffMins = Math.floor(diffMs / 60000);
+    const diffHours = Math.floor(diffMs / 3600000);
+    const diffDays = Math.floor(diffMs / 86400000);
+
+    if (diffMins < 1) return "now";
+    if (diffMins < 60) return `${diffMins}m ago`;
+    if (diffHours < 24) return `${diffHours}h ago`;
+    if (diffDays < 7) return `${diffDays}d ago`;
+    
+    return date.toLocaleDateString();
+  } catch {
+    return "unknown";
+  }
+}
 
 // SVG Sparkline Component
 function Sparkline({ data }: { data: number[] }) {
@@ -54,37 +99,100 @@ function Sparkline({ data }: { data: number[] }) {
   );
 }
 
+// Skeleton Loader
+function NewsSkeleton() {
+  return (
+    <div className="p-3 rounded-lg bg-[#11111a] border border-zinc-800 animate-pulse">
+      <div className="flex justify-between items-start mb-2">
+        <div className="h-4 bg-zinc-700 rounded w-32"></div>
+        <div className="h-4 bg-zinc-700 rounded w-12"></div>
+      </div>
+      <div className="h-5 bg-zinc-700 rounded w-full mb-2"></div>
+      <div className="flex gap-2">
+        <div className="h-5 bg-zinc-700 rounded w-16"></div>
+        <div className="h-5 bg-zinc-700 rounded w-16"></div>
+        <div className="h-5 bg-zinc-700 rounded w-16"></div>
+      </div>
+    </div>
+  );
+}
+
 export function NewsSentimentPanel() {
   const [news, setNews] = useState<NewsItem[]>([]);
-  const [last10Sentiments, setLast10Sentiments] = useState<number[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [last10Scores, setLast10Scores] = useState<number[]>([]);
+
 
   useEffect(() => {
-    // Initial fetch from DB
+    // Fetch news from Supabase
     const fetchNews = async () => {
-      const { data, error } = await supabase
-        .from('news')
-        .select('*')
-        .order('timestamp', { ascending: false })
-        .limit(20);
-        
-      if (!error && data && data.length > 0) {
-        setNews(data);
+      try {
+        setLoading(true);
+        setError(null);
+
+        const { data, error: fetchError } = await supabase
+          .from("news")
+          .select("*")
+          .order("scraped_at", { ascending: false })
+          .limit(50);
+
+        if (fetchError) {
+          throw fetchError;
+        }
+
+        if (!data || data.length === 0) {
+          setNews([]);
+          setLast10Scores([]);
+          setLoading(false);
+          return;
+        }
+
+        // Deduplicate by URL
+        const seen = new Set<string>();
+        const unique: NewsItem[] = [];
+
+        for (const item of data) {
+          if (item.url && !seen.has(item.url)) {
+            seen.add(item.url);
+            unique.push(item);
+          } else if (!item.url) {
+            // Include items without URL (shouldn't happen but safe)
+            unique.push(item);
+          }
+        }
+
+        setNews(unique.slice(0, 50));
+
+        // Calculate sentiment scores for sparkline
+        const scores = unique
+          .slice(0, 10)
+          .map((item) => scoreSentiment(item.sentiment).score)
+          .reverse();
+        setLast10Scores(scores);
+      } catch (err) {
+        const errorMsg = err instanceof Error ? err.message : "Failed to fetch news";
+        console.error("News fetch error:", errorMsg);
+        setError(errorMsg);
+      } finally {
+        setLoading(false);
       }
     };
+
     fetchNews();
 
-    // Subscribe to realtime
-    const channel = supabase.channel('news_live')
+    // Subscribe to real-time updates
+    const channel = supabase
+      .channel("news_live")
       .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'news' },
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "news" },
         (payload: { new: NewsItem }) => {
           const newItem = payload.new;
-          // Prepend and animate
-          setNews(prev => {
-            const exists = prev.find(n => n.id === newItem.id);
+          setNews((prev) => {
+            const exists = prev.find((n) => n.url && n.url === newItem.url);
             if (exists) return prev;
-            return [newItem, ...prev].slice(0, 50); // Keep last 50
+            return [newItem, ...prev].slice(0, 50);
           });
         }
       )
@@ -96,14 +204,24 @@ export function NewsSentimentPanel() {
   }, []);
 
   useEffect(() => {
-    // Calculate last 10 sentiments
-    const recent = news.slice(0, 10).map(n => n.sentiment).reverse();
-    setLast10Sentiments(recent);
+    // Update sparkline data
+    const scores = news
+      .slice(0, 10)
+      .map((item) => scoreSentiment(item.sentiment).score)
+      .reverse();
+    setLast10Scores(scores);
   }, [news]);
 
-  const overallSentiment = news.length > 0 ? news.slice(0, 5).reduce((acc, n) => acc + n.sentiment, 0) / 5 : 0;
-  const sentimentColor = overallSentiment > 0.1 ? "#00ff88" : overallSentiment < -0.1 ? "#ff3366" : "#00d4ff";
-  const sentimentLabel = overallSentiment > 0.1 ? "BULLISH" : overallSentiment < -0.1 ? "BEARISH" : "NEUTRAL";
+  // Calculate overall sentiment
+  const overallScore =
+    news.length > 0
+      ? news
+          .slice(0, 5)
+          .reduce((sum, item) => sum + scoreSentiment(item.sentiment).score, 0) / 5
+      : 0;
+
+  const sentimentColor = overallScore > 0.2 ? "#00ff88" : overallScore < -0.2 ? "#ff3366" : "#00d4ff";
+  const sentimentLabel = overallScore > 0.2 ? "BULLISH" : overallScore < -0.2 ? "BEARISH" : "NEUTRAL";
 
   return (
     <div className="flex flex-col h-full space-y-3">
@@ -117,74 +235,103 @@ export function NewsSentimentPanel() {
         }
       `}} />
 
-      {/* Top Header / Overall Sentiment */}
+      {/* Header */}
       <div className="flex justify-between items-end border-b border-[#1e1e3a] pb-2">
         <div className="flex flex-col">
-          <span className="text-[10px] text-zinc-500 font-mono mb-1 tracking-widest">MARKET SENTIMENT</span>
+          <span className="text-[10px] text-zinc-500 font-mono mb-1 tracking-widest">NEWS & SENTIMENT</span>
           <div className="flex items-center space-x-2">
             <span className="text-xl font-mono font-bold" style={{ color: sentimentColor }}>
-              {overallSentiment > 0 ? "+" : ""}{overallSentiment.toFixed(2)} {sentimentLabel}
+              {overallScore > 0 ? "+" : ""}{overallScore.toFixed(2)} {sentimentLabel}
             </span>
-            <Sparkline data={last10Sentiments} />
+            <Sparkline data={last10Scores} />
           </div>
         </div>
       </div>
 
-      {/* News Feed */}
-      <div className="flex-1 overflow-y-auto space-y-3 pr-1 scrollbar-thin scrollbar-thumb-[#1e1e3a] scrollbar-track-transparent">
-        {news.map((item) => (
-          <div key={item.id} className="animate-slide-down flex flex-col bg-[#0a0a0f] p-3 border border-[#1e1e3a]/50 rounded group hover:border-[#3a3a5a] transition-colors">
-            {/* Header info */}
-            <div className="flex justify-between items-start mb-1.5">
-              <span className="text-xs text-zinc-500 font-mono">
-                {item.source} • {new Date(item.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-              </span>
-              
-              {/* Badges / Impact */}
-              <div className="flex items-center space-x-2">
-                {item.impact_score > 0.5 && (
-                  <span className="flex items-center text-[10px] text-zinc-400 font-mono bg-zinc-900 px-1.5 py-0.5 rounded border border-zinc-800">
-                    <span className="w-1.5 h-1.5 rounded-full bg-yellow-400 mr-1 animate-pulse"></span>
-                    {item.impact_score.toFixed(1)}
-                  </span>
-                )}
-                <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${
-                  item.sentiment > 0.1 ? "bg-[#00ff88]/10 text-[#00ff88] border-[#00ff88]/30" :
-                  item.sentiment < -0.1 ? "bg-[#ff3366]/10 text-[#ff3366] border-[#ff3366]/30" :
-                  "bg-zinc-800 text-zinc-400 border-zinc-600"
-                }`}>
-                  {item.sentiment > 0 ? "+" : ""}{item.sentiment.toFixed(2)}
-                </span>
-              </div>
-            </div>
-
-            {/* Headline */}
-            <h3 className="text-sm text-zinc-100 font-sans leading-snug line-clamp-2 pr-4">{item.headline}</h3>
-
-            {/* Footer row (Tags & Scale) */}
-            <div className="flex justify-between items-center mt-2.5">
-              <div className="flex space-x-1.5 flex-wrap">
-                {item.companies?.map(symbol => (
-                  <span key={symbol} className="text-[9px] font-mono text-[#00d4ff] bg-[#00d4ff]/10 border border-[#00d4ff]/20 px-1 py-0.5 rounded">
-                    [{symbol}]
-                  </span>
-                ))}
-              </div>
-              
-              {/* Sentiment Bar Indicator */}
-              <div className="w-16 h-1 bg-gradient-to-r from-[#ff3366] via-zinc-700 to-[#00ff88] rounded-full relative ml-2">
-                <div 
-                  className="absolute top-[-3px] w-1.5 h-2.5 bg-zinc-300 rounded-sm shadow-sm"
-                  style={{ left: `${((item.sentiment + 1) / 2) * 100}%`, transform: 'translateX(-50%)' }}
-                />
-              </div>
-            </div>
+      {/* Content Area */}
+      <div className="flex-1 overflow-y-auto space-y-3 pr-2 scrollbar-thin scrollbar-thumb-[#1e1e3a] scrollbar-track-transparent">
+        {error && (
+          <div className="p-3 rounded-lg bg-red-950/20 border border-red-900/50 text-red-400 text-xs font-mono">
+            Error: {error}
           </div>
-        ))}
-        {news.length === 0 && (
+        )}
+
+        {loading && !error ? (
+          <>
+            <NewsSkeleton />
+            <NewsSkeleton />
+            <NewsSkeleton />
+          </>
+        ) : news.length === 0 ? (
           <div className="h-full flex items-center justify-center text-zinc-600 font-mono text-xs">
-            NO NEWS DATA
+            NO RECENT NEWS
           </div>
+        ) : (
+          news.map((item) => {
+            const sentiment = scoreSentiment(item.sentiment);
+            const relativeTime = getRelativeTime(item.scraped_at);
+            const sentimentColorClass =
+              sentiment.score > 0.3
+                ? "text-[#00ff88]"
+                : sentiment.score < -0.3
+                ? "text-[#ff3366]"
+                : "text-zinc-400";
+
+            return (
+              <div
+                key={item.id}
+                className="animate-slide-down flex flex-col space-y-1 p-3 rounded-lg bg-[#11111a] border border-zinc-800 hover:border-zinc-700 transition-colors"
+              >
+                {/* Title and Time */}
+                <div className="flex items-start justify-between gap-2">
+                  <h3 className="text-sm text-zinc-100 font-sans leading-tight flex-1 line-clamp-2 break-words">
+                    {item.title}
+                  </h3>
+                  <span className="text-xs text-zinc-500 whitespace-nowrap flex-shrink-0">
+                    {relativeTime}
+                  </span>
+                </div>
+
+                {/* Badges */}
+                <div className="flex items-center gap-2 flex-wrap">
+                  {item.source && (
+                    <span className="text-xs font-mono px-2 py-1 rounded border border-zinc-700 bg-zinc-900/50 text-zinc-400 whitespace-nowrap">
+                      {item.source}
+                    </span>
+                  )}
+                  {item.category && (
+                    <span className="text-xs font-mono px-2 py-1 rounded border border-zinc-700 bg-zinc-900/50 text-zinc-400 whitespace-nowrap">
+                      {item.category}
+                    </span>
+                  )}
+                  {item.sector && (
+                    <span className="text-xs font-mono px-2 py-1 rounded border border-zinc-700 bg-zinc-900/50 text-zinc-400 whitespace-nowrap">
+                      {item.sector}
+                    </span>
+                  )}
+                </div>
+
+                {/* Sentiment and Confidence */}
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-1">
+                    <span className={`text-sm font-mono font-bold ${sentimentColorClass}`}>
+                      {sentiment.score > 0 ? "+" : ""}{sentiment.score.toFixed(2)}
+                    </span>
+                    <span className="text-xs text-zinc-500">
+                      conf {(sentiment.confidence * 100).toFixed(0)}%
+                    </span>
+                  </div>
+
+                  {/* Impact Score */}
+                  {item.impact_score && item.impact_score > 0 && (
+                    <span className="text-xs font-mono px-2 py-0.5 rounded bg-yellow-950/30 border border-yellow-900/50 text-yellow-600">
+                      ⚡ {item.impact_score}/5
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })
         )}
       </div>
     </div>
