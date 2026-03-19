@@ -6,10 +6,12 @@
 ✅ **FIXED**: Renamed `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY` → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 
 ```env
-NEXT_PUBLIC_SUPABASE_URL=https://mvlfsznamywmkhpaqrbk.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_9NNlYaUNxBksXinBTKLFuw_vpuHYWWE
-NEXT_PUBLIC_GEMINI_API_KEY=AIzaSyBAtqUVjNe9vAJhzY6zK67VrkWB8NgcztM
+NEXT_PUBLIC_SUPABASE_URL=https://your-supabase-project.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your_anon_key_here
+NEXT_PUBLIC_GEMINI_API_KEY=your_gemini_api_key_here
 ```
+
+⚠️ **IMPORTANT**: Never commit actual API keys. Use `.env.local` for local development. See `.env.example` for template.
 
 ### 2. Events Page Query (app/events/page.tsx)
 ✅ **SIMPLIFIED**: Changed from explicit column list to `select('*')`

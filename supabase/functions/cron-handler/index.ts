@@ -1,8 +1,12 @@
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 import { corsHeaders } from "../_shared/cors.ts";
 
-// Hardcoding the project URL for the free-tier fallback
-const SUPABASE_URL = "https://mvlfsznamywmkhpaqrbk.supabase.co";
+// Get from Supabase environment (set in Function secrets on Supabase dashboard)
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "https://YOUR_PROJECT_ID.supabase.co";
+
+if (!SUPABASE_URL || SUPABASE_URL.includes("YOUR_PROJECT_ID")) {
+  console.error("SUPABASE_URL not configured. Set it in Supabase Function secrets.");
+}
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
