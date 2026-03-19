@@ -34,7 +34,7 @@ export function GridPanel({ id, title, isFocused, className, children }: GridPan
       ref={setNodeRef}
       style={style}
       className={cn(
-        "flex flex-col border border-[#1e1e3a] bg-[#11111f] animate-all duration-300 overflow-hidden",
+        "flex flex-col h-full w-full border border-[#1e1e3a] bg-[#11111f] animate-all duration-300 overflow-hidden rounded-lg",
         isFocused ? "border-cyan-500 shadow-[0_0_15px_rgba(6,182,212,0.15)] shadow-cyan-900/10" : "hover:border-zinc-700",
         isDragging ? "z-50 opacity-50 ring-2 ring-cyan-500 shadow-xl" : "",
         className
@@ -43,7 +43,7 @@ export function GridPanel({ id, title, isFocused, className, children }: GridPan
       <div 
         {...attributes}
         {...listeners}
-        className="group flex items-center justify-between px-3 py-2 border-b border-[#1e1e3a] bg-[#0a0a0f]/50 cursor-grab active:cursor-grabbing hover:bg-zinc-900/50 transition-colors draggable-handle"
+        className="group flex items-center justify-between px-3 py-2 border-b border-[#1e1e3a] bg-[#0a0a0f]/50 cursor-grab active:cursor-grabbing hover:bg-zinc-900/50 transition-colors draggable-handle flex-shrink-0"
       >
         <div className="flex items-center gap-2">
           <GripHorizontal size={14} className="text-zinc-600 group-hover:text-cyan-500 transition-colors" />
@@ -57,7 +57,7 @@ export function GridPanel({ id, title, isFocused, className, children }: GridPan
           <span className="text-[9px] font-mono text-cyan-500/80 font-bold tracking-[0.2em] leading-none uppercase">RT</span>
         </div>
       </div>
-      <div className="flex-1 p-4 overflow-auto scrollbar-thin scrollbar-thumb-zinc-800 scrollbar-track-transparent">
+      <div className="flex-1 p-3 overflow-auto scrollbar-thin scrollbar-thumb-zinc-800 scrollbar-track-transparent min-h-0">
         {children}
       </div>
     </div>

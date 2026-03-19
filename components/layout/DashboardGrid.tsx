@@ -68,7 +68,7 @@ export function DashboardGrid() {
   if (!isClient) return null;
 
   return (
-    <div className="flex-1 overflow-auto bg-[#07070b] p-2">
+    <div className="flex-1 overflow-auto bg-[#07070b]">
       <DndContext
         sensors={sensors}
         collisionDetection={closestCenter}
@@ -80,12 +80,12 @@ export function DashboardGrid() {
         >
           <div
             className={cn(
-              "grid gap-2 h-full min-h-[calc(100vh-64px)] transition-all duration-500 ease-in-out",
+              "grid gap-3 p-3 auto-rows-[minmax(280px,1fr)] transition-all duration-500 ease-in-out",
               layoutMode === 'wide'
-                ? "grid-cols-1 grid-rows-3"
+                ? "grid-cols-1 h-[calc(100vh-80px)]"
                 : layoutMode === 'compact'
-                ? "grid-cols-3 grid-rows-2"
-                : "grid-cols-2 grid-rows-3"
+                ? "grid-cols-3 h-[calc(100vh-80px)]"
+                : "grid-cols-2 h-[calc(100vh-80px)]"
             )}
           >
             {panelOrder.map((id) => {

@@ -177,10 +177,23 @@ export function ChartPanel() {
 
     const handleResize = () => {
       if (chartContainerRef.current) {
-        chart.applyOptions({ width: chartContainerRef.current.clientWidth });
+        chart.applyOptions({ 
+          width: chartContainerRef.current.clientWidth,
+          height: chartContainerRef.current.clientHeight
+        });
       }
     };
+    
+    // Initial sizing
+    handleResize();
+    
     window.addEventListener("resize", handleResize);
+    
+    // Watch for container changes
+    const resizeObserver = new ResizeObserver(() => handleResize());
+    if (chartContainerRef.current) {
+      resizeObserver.observe(chartContainerRef.current);
+    }
 
     // Realtime subscription
     const channel = supabase.channel('prices_live_chart')
@@ -213,6 +226,7 @@ export function ChartPanel() {
 
     return () => {
       window.removeEventListener("resize", handleResize);
+      resizeObserver.disconnect();
       chart.remove();
       supabase.removeChannel(channel);
     };
@@ -239,7 +253,7 @@ export function ChartPanel() {
       </div>
 
       {/* Chart Container */}
-      <div className="flex-1 w-full" ref={chartContainerRef} style={{ minHeight: '150px' }} />
+      <div className="flex-1 w-full overflow-hidden" ref={chartContainerRef} />
 
       {/* Technical Indicators */}
       <div className="grid grid-cols-3 gap-2 border-t border-[#1e1e3a] pt-2">
